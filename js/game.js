@@ -17,6 +17,8 @@ let betChips = []; // Array to store the individual chips placed as bets
 // Split functionality variables
 let splitCards = [];
 let splitSum = 0;
+let splitBet = 0; // The split hand has its own bet, so each hand can double separately
+let handChips = []; // Chips for one hand's original bet
 let hasSplit = false;
 let canSplit = false;
 let activeSplitHand = false; // false = main hand, true = split hand
@@ -666,21 +668,20 @@ async function stand() {
 
 // Player doubles down
 async function doubleDown() {
-    if (!gameInProgress || !canDouble || playerChips < currentBet || dealingInProgress) return;
+    const handBet = hasSplit && activeSplitHand ? splitBet : currentBet;
+    if (!gameInProgress || !canDouble || playerChips < handBet || dealingInProgress) return;
     
     if (hasSplit && activeSplitHand) {
         // Double down on split hand
-        // Can't double if already hit split hand more than once
-        if (splitCards.length > 1) return;
+        // Can only double on the first two cards
+        if (splitCards.length > 2) return;
         
         // Double the bet
-        playerChips -= currentBet;
-        currentBet *= 2;
+        playerChips -= splitBet;
+        splitBet *= 2;
         
         // Add the additional chips to the bet array
-        for (let i = 0; i < betChips.length; i++) {
-            betChips.push(betChips[i]);
-        }
+        betChips.push(...handChips);
         
         updateChipsDisplay();
         renderBetChips();
@@ -722,9 +723,7 @@ async function doubleDown() {
         currentBet *= 2;
         
         // Add the additional chips to the bet array
-        for (let i = 0; i < betChips.length; i++) {
-            betChips.push(betChips[i]);
-        }
+        betChips.push(...(hasSplit ? handChips : [...betChips]));
         
         updateChipsDisplay();
         renderBetChips();
@@ -780,6 +779,8 @@ async function split() {
     
     // Take another bet
     playerChips -= currentBet;
+    splitBet = currentBet;
+    handChips = [...betChips];
     
     // Add the same chips to the bet array for the second hand
     betChips = [...betChips, ...betChips];
@@ -917,15 +918,15 @@ function determineSplitWinners() {
     if (splitResults.split === "bust") {
         outcome += "Split hand: Bust (loss)";
     } else if (dealerSum > 21) {
-        totalWinnings += currentBet * 2; // Get back bet + winnings
+        totalWinnings += splitBet * 2; // Get back bet + winnings
         outcome += "Split hand: Dealer busts! (win)";
     } else if (dealerSum > splitSum) {
         outcome += "Split hand: Dealer wins";
     } else if (dealerSum < splitSum) {
-        totalWinnings += currentBet * 2; // Get back bet + winnings
+        totalWinnings += splitBet * 2; // Get back bet + winnings
         outcome += "Split hand: Win!";
     } else {
-        totalWinnings += currentBet; // Push - get back bet
+        totalWinnings += splitBet; // Push - get back bet
         outcome += "Split hand: Push (tie)";
     }
     
